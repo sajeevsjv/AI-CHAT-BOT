@@ -46,6 +46,7 @@ const ChatInput = ({ onSend, disabled }) => {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
+          maxLength={4000}
           aria-label="Message"
           placeholder="Message ReveBot..."
           className="max-h-[min(10rem,30dvh)] min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-slate-300 bg-white px-4 py-2.75 text-base text-slate-900 outline-none placeholder:text-slate-500 focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
