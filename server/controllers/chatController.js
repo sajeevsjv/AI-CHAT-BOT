@@ -5,6 +5,7 @@ import { generateReply, DEFAULT_MODEL } from "../services/geminiService.js";
 import { retrieveContext } from "../services/ragService.js";
 
 const HISTORY_LIMIT = 30; // how many past messages are sent to the model as context
+const MAX_MESSAGE_CHARS = 4000; // every message is resent to Gemini as history, so keep it bounded
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -15,11 +16,16 @@ const makeTitle = (text) => {
 
 // POST /api/chat/send-message   body: { message, conversationId? }
 export const sendMessage = async (req, res) => {
-  const message = req.body?.message?.trim();
-  const { conversationId } = req.body ?? {};
+  const { message: rawMessage, conversationId } = req.body ?? {};
+  const message = typeof rawMessage === "string" ? rawMessage.trim() : "";
 
   if (!message) {
     return res.status(400).json({ error: "Message is required" });
+  }
+  if (message.length > MAX_MESSAGE_CHARS) {
+    return res
+      .status(400)
+      .json({ error: `Message is too long (max ${MAX_MESSAGE_CHARS} characters)` });
   }
 
   let conversation = null;

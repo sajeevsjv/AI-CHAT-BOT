@@ -36,6 +36,11 @@ app.use("/api/chat", chatRoutes);
 
 // Express 5 forwards errors thrown in async handlers here
 app.use((err, req, res, next) => {
+  // Client mistakes such as malformed JSON (400) or an oversized body (413)
+  const status = err.status ?? err.statusCode;
+  if (status >= 400 && status < 500) {
+    return res.status(status).json({ error: err.expose ? err.message : "Bad request" });
+  }
   console.error(err);
   res.status(500).json({ error: "Internal server error" });
 });
