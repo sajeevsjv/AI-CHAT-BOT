@@ -5,8 +5,11 @@ import {
   getMessages,
   deleteConversation,
 } from "../controllers/chatController.js";
+import requireClientId from "../middleware/clientId.js";
 
 const router = Router();
+
+router.use(requireClientId);
 
 router.post("/send-message", sendMessage);
 router.get("/conversations", getConversations);

@@ -9,6 +9,9 @@ const MAX_MESSAGE_CHARS = 4000; // every message is resent to Gemini as history,
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 
+// Chats belong to the browser that created them; others get a 404 as if they didn't exist
+const ownedBy = (req, id) => ({ _id: id, clientId: req.clientId });
+
 const makeTitle = (text) => {
   const clean = text.replace(/\s+/g, " ").trim();
   return clean.length > 40 ? `${clean.slice(0, 40)}…` : clean;
@@ -35,7 +38,7 @@ export const sendMessage = async (req, res) => {
     if (!isValidId(conversationId)) {
       return res.status(400).json({ error: "Invalid conversationId" });
     }
-    conversation = await Conversation.findById(conversationId);
+    conversation = await Conversation.findOne(ownedBy(req, conversationId));
     if (!conversation) {
       return res.status(404).json({ error: "Conversation not found" });
     }
@@ -60,7 +63,7 @@ export const sendMessage = async (req, res) => {
     conversation = await Conversation.create({
       title: makeTitle(message),
       model: DEFAULT_MODEL,
-      ...(req.user?.id && { userId: req.user.id }),
+      clientId: req.clientId,
     });
   }
 
@@ -73,12 +76,13 @@ export const sendMessage = async (req, res) => {
   conversation.updatedAt = new Date();
   await conversation.save();
 
-  res.status(201).json({ conversation, userMessage, modelMessage });
+  const { clientId, ...conversationData } = conversation.toObject();
+  res.status(201).json({ conversation: conversationData, userMessage, modelMessage });
 };
 
 // GET /api/chat/conversations
 export const getConversations = async (req, res) => {
-  const filter = { isActive: true, ...(req.user?.id && { userId: req.user.id }) };
+  const filter = { isActive: true, clientId: req.clientId };
   const conversations = await Conversation.find(filter)
     .sort({ updatedAt: -1 })
     .select("title model updatedAt createdAt")
@@ -91,7 +95,7 @@ export const getMessages = async (req, res) => {
   const { id } = req.params;
   if (!isValidId(id)) return res.status(400).json({ error: "Invalid conversation id" });
 
-  const conversation = await Conversation.findById(id).lean();
+  const conversation = await Conversation.findOne(ownedBy(req, id)).select("-clientId").lean();
   if (!conversation || !conversation.isActive) {
     return res.status(404).json({ error: "Conversation not found" });
   }
@@ -105,7 +109,7 @@ export const deleteConversation = async (req, res) => {
   const { id } = req.params;
   if (!isValidId(id)) return res.status(400).json({ error: "Invalid conversation id" });
 
-  const deleted = await Conversation.findByIdAndDelete(id);
+  const deleted = await Conversation.findOneAndDelete(ownedBy(req, id));
   if (!deleted) return res.status(404).json({ error: "Conversation not found" });
 
   await Message.deleteMany({ conversationId: id });

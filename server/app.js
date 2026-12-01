@@ -23,7 +23,7 @@ app.use(
   cors({
     origin: allowedOrigins,
     methods: ["GET", "POST", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Client-Id"],
   })
 );
 app.use(express.json());

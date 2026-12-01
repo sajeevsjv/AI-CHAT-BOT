@@ -9,6 +9,12 @@ const conversationSchema = new mongoose.Schema(
       index: true,
     },
 
+    // browser that created the chat (see middleware/clientId.js)
+    clientId: {
+      type: String,
+      index: true,
+    },
+
     title: {
       type: String,
       default: "New Chat",
