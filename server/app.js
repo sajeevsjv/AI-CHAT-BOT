@@ -3,11 +3,25 @@ import dotenv from "dotenv";
 import connectDB from "./db/mongoConnect.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import cors from "cors";
+import { apiLimiter } from "./middleware/loadProtection.js";
 
 dotenv.config();
 
+// Log instead of exiting: one stray failed promise should not take the
+// server down for every visitor
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled rejection:", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught exception:", err);
+});
+
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Hosts like Render and Railway put a proxy in front of the app. Without this the
+// rate limiter would see every visitor as the proxy's IP. Number of proxy hops.
+app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 1));
 
 // Browser origins allowed to call the API: comma-separated in CORS_ORIGINS.
 // Defaults to the Vite dev and preview servers.
@@ -26,13 +40,13 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: "20kb" })); // a chat message is at most 4000 characters
 
 app.get("/", (req, res) => {
   res.send("test success!");
 });
 
-app.use("/api/chat", chatRoutes);
+app.use("/api/chat", apiLimiter, chatRoutes);
 
 // Express 5 forwards errors thrown in async handlers here
 app.use((err, req, res, next) => {
